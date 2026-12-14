@@ -71,6 +71,25 @@ Everything else is upstream: b12x linear, MoE and attention backends, DSpark spe
 
 At startup vLLM reported 16.6 GiB of KV cache per node, 13.6M tokens in total, and accepted the full 1,048,576 token context. Each node had 2 to 5 GB of memory free while serving. A cold start takes 10 to 25 minutes.
 
+## API key and start on boot
+
+`start.sh` and `deepseek-serve.service` run the recipe as a systemd service on node 1. Adjust the user name and paths, then:
+
+```bash
+mkdir -p ~/deepseek-serve && umask 077
+python3 -c "import secrets;print('VLLM_API_KEY=sk-home-'+secrets.token_urlsafe(36))" > ~/deepseek-serve/api-key.env
+cp start.sh ~/deepseek-serve/ && chmod 700 ~/deepseek-serve/start.sh
+sudo cp deepseek-serve.service /etc/systemd/system/ && sudo systemctl daemon-reload
+sudo systemctl enable --now deepseek-serve
+```
+
+The service waits until all four nodes answer over SSH with Docker running, then launches. vLLM reads the key from `VLLM_API_KEY` and requires it as a bearer token. The key is visible in process arguments on the nodes.
+
+## Client notes
+
+- Codex sends reasoning effort `medium`. This model accepts only `low`, `high`, `xhigh`, `max` or an integer and answers 400 otherwise. Map `medium` to an accepted value in the client or in a gateway in front of the server.
+- Claude Code, Codex (with that mapping) and OpenCode each completed a real file-edit or tool-using task through a LiteLLM gateway in front of this server.
+
 ## Results
 
 `bench.py` sends streaming chat requests with unique prompts, so nothing hits the prefix cache. Arguments: concurrency, approximate prompt tokens, max output tokens, `code` or `prose`.
@@ -113,7 +132,6 @@ What the numbers say:
 - Tool calling was checked with one request (two parallel calls came back correctly), not with an agent workload.
 - No standalone nccl-tests run; the TP=4 model load was the NCCL test.
 - MTU 9000 was not compared against 1500.
-- No API key and no start on boot are configured by this recipe.
 
 ## Credit
 
