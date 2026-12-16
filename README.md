@@ -1,8 +1,41 @@
-# DeepSeek-V4.1-Flash-1017 on four DGX Sparks, switchless ring
+# DeepSeek-V4.1-Flash (1214 and 1017) on four DGX Sparks, switchless ring
 
 One vLLM instance, tensor parallel across four NVIDIA DGX Sparks cabled as a QSFP ring with no switch. Full 1M context, 16 concurrent sequences, stock NCCL.
 
 Status: one home cluster, one set of runs on 2026-12-13. Treat the numbers as a single data point.
+
+## Release 1214 (current)
+
+`deepseek-ai/DeepSeek-V4.1-Flash-1214`, released 14 December 2026, is a weights-only update of 1017: `config.json`, the tokenizer and DeepSeek's reference model code are byte-identical, and all 96,085 tensors keep the same names, shapes and dtypes (checked from the shard headers of both repositories). The same recipe serves it; only the model name changes. Recipe: `deepseek-v4.1-flash-1214-4x-ring.yaml`. Revision used: `1589ebaad349c28fa53ee02584ff0b48c1728522`.
+
+Both recipes also serve the name `deepseek-home`, so clients and gateways can keep one model name across releases. `start.sh` reads the recipe to start from `~/deepseek-serve/active-recipe`; switching release is one line plus a restart:
+
+```bash
+echo recipes/4x-spark-cluster/deepseek-v4.1-flash-1017-4x-ring.yaml > ~/deepseek-serve/active-recipe
+sudo systemctl restart deepseek-serve
+```
+
+Measured the same way as 1017 below (unique cold prompts, 16 sequences, 8192 batch):
+
+| Test | 1017 per stream | 1214 per stream | 1017 total | 1214 total | Time to first token, 1017 / 1214 |
+|---|---|---|---|---|---|
+| 1 stream, code | 66.4 | 110.3 | 65 | 107 | 0.2 / 0.2 s |
+| 8 streams, code | 24.3 | 31.7 | 176 | 226 | 0.9 / 0.6 s |
+| 16 streams, code | 16.0 | 21.5 | 230 | 311 | 1.0 / 0.8 s |
+| 8 streams, 15.6K prompt each | 15.5 | 15.8 | 69 | 64 | 19.0 / 20.5 s median |
+| 1 stream, 120K prompt | 66.2 | 104.7 | | | 30.3 / 39.4 s |
+
+First start took 27 minutes (b12x preparation of the new weights). KV cache: 14.8 GiB per node, 12.1M tokens, full 1M context.
+
+### Known defect of 1214
+
+Reported in the model repository's discussions 26 and 27 and vLLM issues 70767 and 74618, and reproduced here: while the first prompt token is still within about 128 positions, the model can corrupt its reply. Short conversations are hit, mostly in non-thinking mode; for example "hi" gave "Hi there! How can\n can I help you today?" in 5 of 10 tries. With a system prompt of about 135 tokens or more, 0 of 60 tries were corrupted. Counting, JSON replies and parallel tool calls passed. `release-probe.py` runs these checks against a running server.
+
+Workaround in use here: a LiteLLM gateway in front of the server adds one neutral system message of about 170 tokens to requests whose messages are short (under about 1,200 characters) and carry no tool definitions. Longer requests are untouched. Through the gateway, short greetings then came back clean in 0 of 120 tries corrupted (thinking on and off), against 20 to 60% without it. The hook is `gateway-hooks-litellm.py` (`pad_short`); it also maps the reasoning effort `medium` that Codex sends, which this model rejects, to `high`.
+
+### Downloading a new release while serving
+
+A full-speed download of the new weights on node 1 saturated the home network, and the launcher's SSH sessions to the workers gave up after 15 seconds of silence, which took the running server down. `launch-cluster-keepalive.patch` widens that to two minutes. Throttle or schedule large downloads and copies anyway.
 
 ## Hardware and software
 
@@ -87,6 +120,7 @@ The service waits until all four nodes answer over SSH with Docker running, then
 
 ## Client notes
 
+- Short prompts on 1214: see "Known defect of 1214" above.
 - Codex sends reasoning effort `medium`. This model accepts only `low`, `high`, `xhigh`, `max` or an integer and answers 400 otherwise. Map `medium` to an accepted value in the client or in a gateway in front of the server.
 - Claude Code, Codex (with that mapping) and OpenCode each completed a real file-edit or tool-using task through a LiteLLM gateway in front of this server.
 

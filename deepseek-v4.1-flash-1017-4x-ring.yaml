@@ -1,7 +1,7 @@
 # Recipe: DeepSeek V4.1 Flash (4x DGX Spark)
 
 recipe_version: "1"
-name: DeepSeek-V4.1-Flash-1017 (TP=4 ring, 16 seqs)
+name: DeepSeek-V4.1-Flash-1017 (TP=4, 16 seqs, 8192 batch)
 description: DeepSeek V4.1 Flash on four DGX Sparks with B12X and DSpark speculative decoding
 
 model: deepseek-ai/DeepSeek-V4.1-Flash-1017
@@ -34,6 +34,7 @@ env:
 
 command: |
   vllm serve deepseek-ai/DeepSeek-V4.1-Flash-1017 \
+      --served-model-name deepseek-home deepseek-ai/DeepSeek-V4.1-Flash-1017 \
       --host {host} \
       --port {port} \
       --dtype bfloat16 \
