@@ -9,6 +9,4 @@ for n in $NODES; do
   until ssh -o BatchMode=yes -o ConnectTimeout=5 "$n" "docker info >/dev/null 2>&1"; do echo "waiting for $n"; sleep 10; done
 done
 ./launch-cluster.sh stop >/dev/null 2>&1 || true
-# The recipe to serve is named in active-recipe (one line, relative to spark-vllm-docker).
-RECIPE=$(cat /home/ben/deepseek-serve/active-recipe)
-exec ./run-recipe.sh "$RECIPE" -e VLLM_API_KEY="$VLLM_API_KEY"
+exec ./run-recipe.sh recipes/4x-spark-cluster/deepseek-v4.1-flash-1017-default.yaml -e VLLM_API_KEY="$VLLM_API_KEY"

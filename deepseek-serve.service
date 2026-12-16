@@ -1,5 +1,5 @@
 [Unit]
-Description=Home DeepSeek V4.1 Flash on the four-Spark ring (vLLM, TP=4; model from active-recipe)
+Description=Home DeepSeek V4.1 Flash 1017 on the four-Spark ring (vLLM, TP=4)
 After=network-online.target docker.service
 Wants=network-online.target
 Requires=docker.service
