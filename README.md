@@ -136,3 +136,5 @@ What the numbers say:
 ## Credit
 
 The recipe file is a modified copy of `recipes/4x-spark-cluster/deepseek-v4.1-flash.yaml` from eugr/spark-vllm-docker, and the ring setup uses that project's helper scripts.
+
+Licensed under MIT (see `LICENSE`), including eugr's copyright notice for the modified recipe.
